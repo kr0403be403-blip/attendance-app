@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10141c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="./manifest.json">
+<title>출퇴근 매니저</title>
+
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #10141c;
+  --card: #1b2330;
+  --line: #303b4b;
+  --text: #f4f6fa;
+  --muted: #9daabc;
+  --blue: #427cf5;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont,
+    "Noto Sans KR", sans-serif;
+}
+main {
+  max-width: 520px;
+  margin: auto;
+  padding: 20px 16px 110px;
+}
+h1 { font-size: 23px; margin: 0 0 20px; }
+h2 { font-size: 17px; margin: 0 0 16px; }
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 18px;
+  margin-bottom: 14px;
+}
+.center { text-align: center; }
+.muted { color: var(--muted); font-size: 13px; }
+.clock {
+  font-size: 36px;
+  font-weight: 700;
+  margin: 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+.name { font-size: 21px; font-weight: 700; }
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 12px 0;
+}
+.control {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+button, input, select {
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+button {
+  background: #2c3748;
+  padding: 11px 13px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+input, select {
+  background: #121923;
+  padding: 11px;
+  min-width: 0;
+}
+input[type="time"] { width: 116px; }
+input[type="number"] { width: 90px; }
+.field {
+  display: block;
+  margin-bottom: 15px;
+}
+.field input, .field select {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+}
+.big {
+  width: 100%;
+  border: 0;
+  padding: 19px;
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+.blue { background: var(--blue); }
+.green { background: #17875f; }
+.yellow { background: #fee500; color: #191919; }
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  text-align: center;
+  gap: 8px;
+}
+.stat strong {
+  display: block;
+  font-size: 23px;
+  margin-top: 8px;
+}
+.week {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.week:last-child { border: 0; }
+.warning { color: #ffad78; }
+nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  background: #171e29;
+  border-top: 1px solid var(--line);
+  padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+}
+nav button {
+  width: 30%;
+  max-width: 165px;
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+}
+nav button.active { color: #83a9ff; font-weight: 700; }
+.hidden { display: none !important; }
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  line-height: 1.65;
+}
+dialog {
+  width: calc(100% - 30px);
+  max-width: 460px;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 20px;
+  max-height: 85dvh;
+  overflow: auto;
+}
+dialog::backdrop { background: #000a; }
+.record {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.small { font-size: 12px; padding: 8px; }
+</style>
+</head>
+
+<body>
+<main>
+<h1>출퇴근 매니저</h1>
+
+<section id="home">
+
+  <div class="card center">
+    <div id="dateText" class="muted"></div>
+    <div id="clock" class="clock"></div>
+    <div id="personName" class="name"></div>
+    <div id="personPlace" class="muted"></div>
+  </div>
+
+  <div class="card">
+    <h2>출퇴근 시간</h2>
+
+    <div class="row">
+      <span>출근</span>
+      <div class="control">
+        <button onclick="adjustTime('start',-5)">−5</button>
+        <input type="time" id="start">
+        <button onclick="adjustTime('start',5)">+5</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <span>퇴근</span>
+      <div class="control">
+        <button onclick="adjustTime('end',-5)">−5</button>
+        <input type="time" id="end">
+        <button onclick="adjustTime('end',5)">+5</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <span>근무시간</span>
+      <div class="control">
+        <button onclick="adjustHours(-0.5)">−0.5</button>
+        <input type="number" id="hours"
+          min="0" max="24" step="0.5" value="0">
+        <button onclick="adjustHours(0.5)">+0.5</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <button class="small" onclick="setNow('start')">
+        출근 현재시간
+      </button>
+      <button class="small" onclick="setNow('end')">
+        퇴근 현재시간
+      </button>
+      <button class="small" onclick="calculateHours()">
+        자동 계산
+      </button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 id="monthTitle"></h2>
+    <div class="stats">
+      <div class="stat">
+        <span class="muted">총 근무</span>
+        <strong id="targetHours">0</strong>
+      </div>
+      <div class="stat">
+        <span class="muted">누적</span>
+        <strong id="usedHours">0</strong>
+      </div>
+      <div class="stat">
+        <span class="muted">잔여</span>
+        <strong id="remainHours">0</strong>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>주차별 근무시간</h2>
+    <div id="weekly"></div>
+  </div>
+
+  <div class="card">
+    <h2>보안 및 건강 확인</h2>
+
+    <div class="row">
+      <span>MDM</span>
+      <select id="mdm">
+        <option>-</option>
+        <option>O</option>
+        <option>X</option>
+      </select>
+    </div>
+
+    <div class="row">
+      <span>스티커확인</span>
+      <select id="sticker">
+        <option>O</option>
+        <option>X</option>
+      </select>
+    </div>
+
+    <div class="row">
+      <span>건강상태</span>
+      <select id="health">
+        <option>이상무</option>
+        <option>이상있음</option>
+      </select>
+    </div>
+
+    <div class="row">
+      <span>보안위규 물품</span>
+      <select id="security">
+        <option>없음</option>
+        <option>있음</option>
+      </select>
+    </div>
+  </div>
+
+  <button class="big blue" onclick="prepareReport('in')">
+    출근 보고 공유
+  </button>
+
+  <button class="big green" onclick="prepareReport('out')">
+    퇴근 보고 공유
+  </button>
+
+</section>
+
+<section id="history" class="hidden">
+
+  <div class="card">
+    <h2>근무기록</h2>
+    <input type="month" id="historyMonth"
+      onchange="renderHistory()">
+    <div id="recordList"></div>
+  </div>
+
+  <div class="card">
+    <h2>기존 근무시간 등록</h2>
+    <p class="muted">
+      앱 설치 이전에 근무한 시간만 입력하세요.
+      앱에서 기록한 시간은 자동으로 합산됩니다.
+    </p>
+
+    <input type="month" id="baseMonth"
+      onchange="renderBase()">
+
+    <div id="baseWeeks"></div>
+
+    <button class="big blue" onclick="saveBase()">
+      기존 근무시간 저장
+    </button>
+  </div>
+
+</section>
+
+<section id="settings" class="hidden">
+
+  <div class="card">
+    <h2>개인정보 설정</h2>
+
+    <label class="field">
+      이름
+      <input id="settingName" placeholder="이름 입력">
+    </label>
+
+    <label class="field">
+      출근장소
+      <input id="settingPlace" placeholder="근무장소 입력">
+    </label>
+
+    <label class="field">
+      월 목표 설정
+      <input type="month" id="targetMonth"
+        onchange="loadTarget()">
+    </label>
+
+    <label class="field">
+      월 총 근무시간
+      <input type="number" id="settingTarget"
+        min="0" step="0.5" placeholder="예: 222">
+    </label>
+
+    <button class="big blue" onclick="saveSettings()">
+      설정 저장
+    </button>
+  </div>
+
+  <div class="card">
+    <h2>데이터 관리</h2>
+    <button class="big" onclick="backup()">
+      기록 백업
+    </button>
+    <button class="big"
+      onclick="document.getElementById('restoreFile').click()">
+      기록 복원
+    </button>
+    <input type="file" id="restoreFile"
+      accept=".json" class="hidden"
+      onchange="restore(event)">
+    <p class="muted">
+      모든 정보는 현재 기기에만 저장됩니다.
+      브라우저 데이터를 삭제하기 전에 백업하세요.
+    </p>
+  </div>
+
+  <p class="muted center">출퇴근 매니저 V1.0</p>
+
+</section>
+</main>
+
+<nav>
+  <button id="nav-home" class="active"
+    onclick="showPage('home')">홈</button>
+  <button id="nav-history"
+    onclick="showPage('history')">근무기록</button>
+  <button id="nav-settings"
+    onclick="showPage('settings')">설정</button>
+</nav>
+
+<dialog id="preview">
+  <h2>보고 내용 확인</h2>
+  <pre id="message"></pre>
+  <button class="big yellow" onclick="shareReport()">
+    저장 및 카카오톡 공유
+  </button>
+  <button class="big" onclick="copyReport()">
+    저장 및 내용 복사
+  </button>
+  <button class="big"
+    onclick="document.getElementById('preview').close()">
+    취소
+  </button>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'attendance-manager-v1';
+
+function emptyData() {
+  return {
+    profile: {name:'', place:''},
+    targets: {},
+    records: {},
+    base: {},
+    checks: {
+      mdm:'-', sticker:'O',
+      health:'이상무', security:'없음'
+    }
+  };
+}
+
+let data;
+try {
+  data = JSON.parse(localStorage.getItem(KEY)) || emptyData();
+} catch {
+  data = emptyData();
+}
+
+let pending = null;
+let draftDate = dateKey();
+
+function save() {
+  localStorage.setItem(KEY, JSON.stringify(data));
+}
+
+function pad(n) {
+  return String(n).padStart(2,'0');
+}
+
+function dateKey(d = new Date()) {
+  return d.getFullYear() + '-' +
+    pad(d.getMonth()+1) + '-' + pad(d.getDate());
+}
+
+function monthKey() {
+  return dateKey().slice(0,7);
+}
+
+function nowTime() {
+  const d = new Date();
+  return pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+
+function parseDate(key) {
+  return new Date(key + 'T12:00:00');
+}
+
+function weekIndex(key) {
+  const d = parseDate(key);
+  const first = new Date(d.getFullYear(),d.getMonth(),1);
+  const offset = (first.getDay()+6)%7;
+  return Math.floor((d.getDate()-1+offset)/7);
+}
+
+function weekCount(month) {
+  const [y,m] = month.split('-').map(Number);
+  return weekIndex(dateKey(new Date(y,m,0)))+1;
+}
+
+function fmt(n) {
+  return String(Math.round(Number(n)*100)/100);
+}
+
+function validHours(n) {
+  return Number.isFinite(n) && n>=0 && n<=24;
+}
+
+function totals(month, replacement=null) {
+  const weeks = Array(weekCount(month)).fill(0);
+  const base = data.base[month] || [];
+
+  weeks.forEach((_,i)=>{
+    weeks[i] = Number(base[i]) || 0;
+  });
+
+  const records = {...data.records};
+
+  if(replacement) {
+    records[replacement.date] = replacement;
+  }
+
+  Object.values(records).forEach(r=>{
+    if(r.date.startsWith(month) && r.end) {
+      weeks[weekIndex(r.date)] += Number(r.hours)||0;
+    }
+  });
+
+  const used = weeks.reduce((a,b)=>a+b,0);
+  const target = Number(data.targets[month])||0;
+
+  return {weeks,used,target,remain:target-used};
+}
+
+function renderHome() {
+  const month = draftDate.slice(0,7);
+  const t = totals(month);
+
+  $('personName').textContent =
+    data.profile.name || '이름을 설정하세요';
+
+  $('personPlace').textContent =
+    data.profile.place || '근무장소를 설정하세요';
+
+  $('monthTitle').textContent =
+    Number(month.slice(5))+'월 근무 현황';
+
+  $('targetHours').textContent = fmt(t.target)+'h';
+  $('usedHours').textContent = fmt(t.used)+'h';
+  $('remainHours').textContent = fmt(t.remain)+'h';
+
+  $('weekly').replaceChildren();
+
+  t.weeks.forEach((h,i)=>{
+    const row = document.createElement('div');
+    row.className = 'row week';
+
+    const label = document.createElement('span');
+    label.textContent = (i+1)+'주차';
+
+    const value = document.createElement('strong');
+    value.textContent = fmt(h)+'시간 근무';
+
+    if(h>52) value.className='warning';
+
+    row.append(label,value);
+    $('weekly').append(row);
+  });
+}
+
+function tick() {
+  const d = new Date();
+  $('dateText').textContent =
+    d.toLocaleDateString('ko-KR',{
+      year:'numeric',month:'long',
+      day:'numeric',weekday:'long'
+    });
+
+  $('clock').textContent =
+    nowTime()+':'+pad(d.getSeconds());
+}
+
+function loadDraft(key) {
+  draftDate = key;
+  const r = data.records[key];
+
+  $('start').value = r?.start || nowTime();
+  $('end').value = r?.end || '';
+  $('hours').value = r?.hours || 0;
+
+  ['mdm','sticker','health','security'].forEach(k=>{
+    $(k).value = r?.checks?.[k] ||
+      data.checks[k];
+  });
+
+  renderHome();
+}
+
+function adjustTime(id,amount) {
+  const value = $(id).value || nowTime();
+  const [h,m] = value.split(':').map(Number);
+  const n = (h*60+m+amount+1440)%1440;
+  $(id).value = pad(Math.floor(n/60))+':'+pad(n%60);
+  calculateHours();
+}
+
+function setNow(id) {
+  $(id).value = nowTime();
+  calculateHours();
+}
+
+function calculateHours() {
+  if(!$('start').value || !$('end').value) return;
+
+  const minutes = s=>{
+    const [h,m] = s.split(':').map(Number);
+    return h*60+m;
+  };
+
+  let duration =
+    minutes($('end').value)-minutes($('start').value);
+
+  if(duration<0) duration+=1440;
+
+  const net = Math.max(0,duration-60);
+
+  $('hours').value = Math.round(net/30)/2;
+}
+
+function adjustHours(amount) {
+  const h = Number($('hours').value)||0;
+  $('hours').value =
+    Math.min(24,Math.max(0,h+amount));
+}
+
+$('start').addEventListener('change',calculateHours);
+$('end').addEventListener('change',calculateHours);
+
+function getChecks() {
+  return {
+    mdm:$('mdm').value,
+    sticker:$('sticker').value,
+    health:$('health').value,
+    security:$('security').value
+  };
+}
+
+function prepareReport(type) {
+  if(!data.profile.name || !data.profile.place) {
+    alert('이름과 출근장소를 먼저 설정하세요.');
+    showPage('settings');
+    return;
+  }
+
+  const month = draftDate.slice(0,7);
+
+  if(!data.targets[month]) {
+    alert('이번 달 총 근무시간을 설정하세요.');
+    showPage('settings');
+    $('targetMonth').value=month;
+    loadTarget();
+    return;
+  }
+
+  if(!$('start').value) {
+    alert('출근시간을 입력하세요.');
+    return;
+  }
+
+  if(type==='out' && !$('end').value) {
+    $('end').value=nowTime();
+    calculateHours();
+  }
+
+  const hours = Number($('hours').value);
+
+  if(type==='out' && !validHours(hours)) {
+    alert('근무시간을 확인하세요.');
+    return;
+  }
+
+  const record = {
+    date:draftDate,
+    start:$('start').value,
+    end:type==='out'?$('end').value:'',
+    hours:type==='out'?hours:0,
+    checks:getChecks()
+  };
+
+  const t = totals(month,record);
+  const m = Number(month.slice(5));
+
+  const weekText = t.weeks.map((h,i)=>
+    `${i+1}주차 ${fmt(h)}시간 근무`
+  ).join('\n');
+
+  const text =
+`${data.profile.name}
+출근장소 : ${data.profile.place}
+출근 : ${record.start}
+퇴근 : ${record.end}
+
+근무시간 : ${type==='out'?fmt(hours)+' 시간':''}
+
+${m}월 총 ${fmt(t.target)}시간
+${m}월 잔여 ${fmt(t.remain)}시간
+
+${weekText}
+
+MDM : ${record.checks.mdm}
+스티커확인 : ${record.checks.sticker}
+건강상태 ${record.checks.health}
+보안위규 물품 : ${record.checks.security}`;
+
+  pending={record,text,type};
+
+  $('message').textContent=text;
+  $('preview').showModal();
+}
+
+function commitReport() {
+  if(!pending) return false;
+
+  const old = data.records[pending.record.date];
+
+  if(pending.type==='in' && old?.end) {
+    if(!confirm(
+      '이미 퇴근 기록이 있습니다. 기존 퇴근 기록을 유지하고 출근 보고만 공유할까요?'
+    )) return false;
+
+    data.records[pending.record.date]={
+      ...old,
+      start:pending.record.start,
+      checks:pending.record.checks
+    };
+  } else {
+    data.records[pending.record.date]=pending.record;
+  }
+
+  data.checks=pending.record.checks;
+
+  save();
+  renderHome();
+  return true;
+}
+
+async function shareReport() {
+  if(!commitReport()) return;
+
+  if(navigator.share) {
+    try {
+      await navigator.share({text:pending.text});
+      $('preview').close();
+    } catch(e) {
+      if(e.name!=='AbortError') {
+        alert('공유가 지원되지 않습니다. 내용 복사를 이용하세요.');
+      }
+    }
+  } else {
+    alert('내용 복사 후 카카오톡에 붙여넣으세요.');
+  }
+}
+
+async function copyReport() {
+  if(!commitReport()) return;
+
+  try {
+    await navigator.clipboard.writeText(pending.text);
+    alert('복사 완료. 카카오톡에 붙여넣으세요.');
+    $('preview').close();
+  } catch {
+    alert('보고 내용을 길게 눌러 직접 복사하세요.');
+  }
+}
+
+function showPage(page) {
+  ['home','history','settings'].forEach(p=>{
+    $(p).classList.toggle('hidden',p!==page);
+    $('nav-'+p).classList.toggle('active',p===page);
+  });
+
+  if(page==='home') renderHome();
+
+  if(page==='history') {
+    renderHistory();
+    renderBase();
+  }
+
+  if(page==='settings') {
+    $('settingName').value=data.profile.name;
+    $('settingPlace').value=data.profile.place;
+    loadTarget();
+  }
+}
+
+function loadTarget() {
+  $('settingTarget').value =
+    data.targets[$('targetMonth').value] || '';
+}
+
+function saveSettings() {
+  const name=$('settingName').value.trim();
+  const place=$('settingPlace').value.trim();
+  const target=Number($('settingTarget').value);
+
+  if(!name || !place || target<=0 ||
+    !Number.isFinite(target) || !$('targetMonth').value) {
+    alert('이름, 장소, 월 목표시간을 확인하세요.');
+    return;
+  }
+
+  data.profile={name,place};
+  data.targets[$('targetMonth').value]=target;
+
+  save();
+  showPage('home');
+}
+
+function renderHistory() {
+  const month=$('historyMonth').value;
+  const list=$('recordList');
+
+  list.replaceChildren();
+
+  const records=Object.values(data.records)
+    .filter(r=>r.date.startsWith(month))
+    .sort((a,b)=>b.date.localeCompare(a.date));
+
+  if(!records.length) {
+    list.textContent='저장된 근무기록이 없습니다.';
+    return;
+  }
+
+  records.forEach(r=>{
+    const item=document.createElement('div');
+    item.className='record';
+
+    const title=document.createElement('strong');
+    title.textContent=r.date;
+
+    const detail=document.createElement('p');
+    detail.className='muted';
+    detail.textContent=
+      `${r.start} ~ ${r.end||'미퇴근'} / ${fmt(r.hours)}시간`;
+
+    const edit=document.createElement('button');
+    edit.textContent='수정 및 재공유';
+    edit.className='small';
+    edit.onclick=()=>{
+      loadDraft(r.date);
+      showPage('home');
+      alert(r.date+' 기록을 수정합니다.');
+    };
+
+    const del=document.createElement('button');
+    del.textContent='삭제';
+    del.className='small';
+    del.onclick=()=>{
+      if(confirm(r.date+' 기록을 삭제할까요?')) {
+        delete data.records[r.date];
+        save();
+        renderHistory();
+        loadDraft(dateKey());
+      }
+    };
+
+    item.append(title,detail,edit,del);
+    list.append(item);
+  });
+
+  const today=document.createElement('button');
+  today.textContent='오늘 기록으로 돌아가기';
+  today.style.marginTop='15px';
+  today.onclick=()=>{
+    loadDraft(dateKey());
+    showPage('home');
+  };
+  list.append(today);
+}
+
+function renderBase() {
+  const month=$('baseMonth').value;
+  if(!month) return;
+
+  const container=$('baseWeeks');
+  container.replaceChildren();
+
+  for(let i=0;i<weekCount(month);i++) {
+    const row=document.createElement('div');
+    row.className='row';
+
+    const label=document.createElement('span');
+    label.textContent=(i+1)+'주차';
+
+    const input=document.createElement('input');
+    input.type='number';
+    input.min='0';
+    input.max='168';
+    input.step='0.5';
+    input.id='base-'+i;
+    input.value=data.base[month]?.[i]||0;
+
+    row.append(label,input);
+    container.append(row);
+  }
+}
+
+function saveBase() {
+  const month=$('baseMonth').value;
+  const values=[];
+
+  for(let i=0;i<weekCount(month);i++) {
+    const n=Number($('base-'+i).value);
+    if(!Number.isFinite(n)||n<0||n>168) {
+      alert('기존 근무시간을 확인하세요.');
+      return;
+    }
+    values.push(n);
+  }
+
+  data.base[month]=values;
+  save();
+  renderHome();
+  alert('저장 완료');
+}
+
+function backup() {
+  const blob=new Blob(
+    [JSON.stringify(data,null,2)],
+    {type:'application/json'}
+  );
+
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download='attendance-'+dateKey()+'.json';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+async function restore(event) {
+  try {
+    const file=event.target.files[0];
+    if(!file) return;
+
+    const imported=JSON.parse(await file.text());
+
+    if(!imported.profile ||
+       !imported.targets ||
+       !imported.records ||
+       !imported.base ||
+       !imported.checks) {
+      throw new Error('Invalid backup');
+    }
+
+    if(!confirm('현재 기록을 백업 파일로 교체할까요?')) return;
+
+    data=imported;
+    save();
+    location.reload();
+
+  } catch {
+    alert('올바른 백업 파일이 아닙니다.');
+  }
+}
+
+$('historyMonth').value=monthKey();
+$('baseMonth').value=monthKey();
+$('targetMonth').value=monthKey();
+
+tick();
+setInterval(tick,1000);
+loadDraft(dateKey());
+
+if(!data.profile.name) {
+  showPage('settings');
+}
+
+if('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js')
+    .catch(()=>{});
+}
+</script>
+</body>
+</html>
